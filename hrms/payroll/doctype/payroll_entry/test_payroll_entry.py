@@ -921,6 +921,37 @@ class TestPayrollEntry(HRMSTestSuite):
 		payroll_entry.submit_salary_slips()
 		assert_salary_slips_accrued(self, payroll_entry)
 
+	def test_pending_salary_slips_after_partial_submission(self):
+		payroll_entry = make_payroll_entry_for_manual_submission()
+		failing_slip = frappe.get_all("Salary Slip", {"payroll_entry": payroll_entry.name}, pluck="name")[0]
+
+		def has_pending_ss():
+			doc = frappe.get_doc("Payroll Entry", payroll_entry.name)
+			doc.onload()
+			return doc.get_onload().get("has_pending_ss")
+
+		def fail_to_submit(salary_slip):
+			if salary_slip.name == failing_slip:
+				raise frappe.ValidationError
+
+		with patch(
+			"hrms.payroll.doctype.salary_slip.salary_slip.make_loan_repayment_entry",
+			side_effect=fail_to_submit,
+		):
+			payroll_entry.submit_salary_slips()
+
+		payroll_entry.reload()
+		self.assertEqual(payroll_entry.salary_slips_submitted, 1)
+		self.assertTrue(has_pending_ss())
+
+		# submitted from its own form, the slip still has no accrual entry
+		frappe.get_doc("Salary Slip", failing_slip).submit()
+		self.assertTrue(has_pending_ss())
+
+		payroll_entry.submit_salary_slips()
+		self.assertTrue(frappe.db.get_value("Salary Slip", failing_slip, "journal_entry"))
+		self.assertFalse(has_pending_ss())
+
 	def test_bank_entry_without_payment_account(self):
 		company_doc = frappe.get_doc("Company", "_Test Company")
 		employee = make_employee("test_employee13@payroll.com", company=company_doc.name)

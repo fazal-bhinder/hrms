@@ -167,12 +167,17 @@ frappe.ui.form.on("Payroll Entry", {
 	},
 
 	add_context_buttons: function (frm) {
-		if (
-			frm.doc.salary_slips_submitted ||
-			(frm.doc.__onload && frm.doc.__onload.submitted_ss)
-		) {
+		const slips_submitted = frm.doc.salary_slips_submitted || frm.doc.__onload?.submitted_ss;
+
+		if (slips_submitted) {
 			frm.events.add_bank_entry_button(frm);
-		} else if (frm.doc.salary_slips_created && frm.doc.status !== "Queued") {
+		}
+
+		if (
+			frm.doc.salary_slips_created &&
+			frm.doc.status !== "Queued" &&
+			(!slips_submitted || frm.doc.__onload?.has_pending_ss)
+		) {
 			frm.add_custom_button(
 				__("Submit Salary Slip"),
 				function () {

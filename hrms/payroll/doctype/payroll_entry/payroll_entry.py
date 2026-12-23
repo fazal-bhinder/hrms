@@ -90,7 +90,13 @@ class PayrollEntry(Document):
 
 			self.overtime_step = overtime_step
 
-		if not self.docstatus == 1 or self.salary_slips_submitted:
+		if not self.docstatus == 1:
+			return
+
+		if self.salary_slips_submitted:
+			# slips left in draft, or submitted on their own later, still need "Submit Salary Slip"
+			has_pending_ss = self.get_sal_slip_list(ss_status=0) or self.get_sal_slip_list(ss_status=1)
+			self.set_onload("has_pending_ss", bool(has_pending_ss))
 			return
 
 		# check if salary slips were manually submitted
